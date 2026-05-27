@@ -24,8 +24,10 @@ class AlarmReceiver : BroadcastReceiver() {
         val taskId = intent.getIntExtra("TASK_ID", -1)
         val taskTitle = intent.getStringExtra("TASK_TITLE") ?: "Velora Reminder"
         val taskNotes = intent.getStringExtra("TASK_NOTES") ?: "You have an active reminder"
+        val shouldSpeak = intent.getBooleanExtra("SHOULD_SPEAK", true)
+        val customSoundUri = intent.getStringExtra("CUSTOM_SOUND_URI") ?: ""
 
-        Log.d("AlarmReceiver", "onReceive action=$action, taskId=$taskId, title=$taskTitle")
+        Log.d("AlarmReceiver", "onReceive action=$action, taskId=$taskId, title=$taskTitle, speak=$shouldSpeak, customSound=$customSoundUri")
 
         if (action == "com.veloratasks.ACTION_DONE") {
             if (taskId != -1) {
@@ -51,6 +53,29 @@ class AlarmReceiver : BroadcastReceiver() {
                 notificationManager.cancel(taskId)
             }
             return
+        }
+
+        // Play custom notification sound if specified
+        if (customSoundUri.isNotEmpty()) {
+            try {
+                val soundUri = android.net.Uri.parse(customSoundUri)
+                val ringtone = android.media.RingtoneManager.getRingtone(context, soundUri)
+                ringtone?.play()
+            } catch (e: Exception) {
+                Log.e("AlarmReceiver", "Failed to play custom notification sound ringtone", e)
+                try {
+                    val defaultUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                    android.media.RingtoneManager.getRingtone(context, defaultUri)?.play()
+                } catch (ex: Exception) {
+                    // Suppress nested exceptions
+                }
+            }
+        }
+
+        // Voice Readout Reminder (Text to Speech)
+        if (shouldSpeak) {
+            val spokenReminder = "Velora Reminder. $taskTitle. Note: $taskNotes"
+            com.example.ui.util.VeloraSpeechEngine.speak(context, spokenReminder)
         }
 
         // Default or simulated reminder trigger

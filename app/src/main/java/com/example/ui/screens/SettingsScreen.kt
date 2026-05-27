@@ -34,10 +34,22 @@ import com.example.ui.theme.VeloraTheme
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
+    onPickCustomSound: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val activeTheme by viewModel.currentTheme.collectAsState()
     val isDarkState by viewModel.isDarkMode.collectAsState()
+
+    // Collectors for customizable visual waving homepage indicators
+    val activeAmp by viewModel.waveAmplitude.collectAsState()
+    val activeFreq by viewModel.waveFrequency.collectAsState()
+    val activeSpeed by viewModel.waveSpeed.collectAsState()
+    val activeStyle by viewModel.waveStyle.collectAsState()
+
+    // Collectors for spoken alarms & sound files
+    val isSpeechEnabled by viewModel.isTtsEnabled.collectAsState()
+    val selectedSoundName by viewModel.customNotificationSoundName.collectAsState()
+    val selectedSoundVolume by viewModel.focusSoundVolume.collectAsState()
 
     // Heartbeat scale animation for the Developer credit line
     val infiniteTransition = rememberInfiniteTransition(label = "pulse_heart")
@@ -168,6 +180,255 @@ fun SettingsScreen(
                             checked = isDarkState,
                             onCheckedChange = { viewModel.isDarkMode.value = it },
                             enabled = activeTheme != VeloraTheme.AMOLED_BLACK // AMOLED forces dark
+                        )
+                    }
+                }
+            }
+        }
+
+        // --- CUSTOMIZABLE WAVE INDICATORS SECTION ---
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                ),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = "Wave configure",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "Calming Wave Oscillators",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        "Fine-tune the animated flowing wave pattern shown inside your main Calm Header card.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    // Wave Style Choice Tabs
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Flow Oscillation Mode", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val styles = listOf("Dual Sine", "Triple Sine", "Pulsing Cosmic", "Elegant Zigzag")
+                            styles.forEach { styleOpt ->
+                                val isChosen = activeStyle == styleOpt
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (isChosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        )
+                                        .clickable { viewModel.waveStyle.value = styleOpt }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = styleOpt,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Wave Amplitude Control
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Flow Altitude (Amplitude)", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text("${activeAmp.toInt()} dp", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(
+                            value = activeAmp,
+                            onValueChange = { viewModel.waveAmplitude.value = it },
+                            valueRange = 5f..35f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+
+                    // Wave Frequency Control
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Oscilation Ripple Density (Frequency)", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(String.format("%.2f x", activeFreq), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(
+                            value = activeFreq,
+                            onValueChange = { viewModel.waveFrequency.value = it },
+                            valueRange = 0.1f..1.1f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+
+                    // Wave Speed Control
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Flow Motion Speed", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(String.format("%.2f y", activeSpeed * 200f), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(
+                            value = activeSpeed,
+                            onValueChange = { viewModel.waveSpeed.value = it },
+                            valueRange = 0.01f..0.20f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // --- CUSTOM SOUND EFFECTS & SPEECH READOUTS ---
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                ),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VolumeUp,
+                            contentDescription = "Sound speech configure",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "Calming Soundscapes & Reminders",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    // Text To Speech Reminder readouts switches
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Relaxing Voice Reminders (TTS)", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text("Allows Velora to read notifications in natural language aloud when triggering alerts.", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                        }
+                        Switch(
+                            checked = isSpeechEnabled,
+                            onCheckedChange = { viewModel.isTtsEnabled.value = it }
+                        )
+                    }
+
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Push alert sound configurations
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Custom Notification Accent Tone", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Select sound effects from your device library to play instantly on push reminders.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("Selected Notification Sound", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                                    Text(
+                                        text = selectedSoundName.ifEmpty { "Default Coziness Alert" },
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                
+                                Button(
+                                    onClick = onPickCustomSound,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary
+                                    )
+                                ) {
+                                    Text("Pick URI", fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Ambient soundscape volumes
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Focus Soundscapes Volume", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text("${(selectedSoundVolume * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Slider(
+                            value = selectedSoundVolume,
+                            onValueChange = { viewModel.focusSoundVolume.value = it },
+                            valueRange = 0.0f..1.0f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
                 }

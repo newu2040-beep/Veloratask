@@ -28,6 +28,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val currentTheme = MutableStateFlow(VeloraTheme.LAVENDER_DREAM)
     val isDarkMode = MutableStateFlow(false)
 
+    // Customizable Home Wave Indicator States
+    val waveAmplitude = MutableStateFlow(15f)
+    val waveFrequency = MutableStateFlow(0.4f)
+    val waveSpeed = MutableStateFlow(0.06f)
+    val waveStyle = MutableStateFlow("Dual Sine") // Dual Sine, Triple Sine, Pulsing Cosmic, Elegant Zigzag
+
+    // Custom Audio & Speech Reminder State Values
+    val customNotificationSoundName = MutableStateFlow("Default Coziness")
+    val customNotificationSoundUri = MutableStateFlow("")
+    val isTtsEnabled = MutableStateFlow(true)
+    val focusSoundVolume = MutableStateFlow(0.5f)
+
     // Filter & Search States
     val searchQuery = MutableStateFlow("")
     val selectedCategoryFilter = MutableStateFlow<Int?>(null)
@@ -371,6 +383,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             putExtra("TASK_ID", taskId)
             putExtra("TASK_TITLE", "Velora Reminder: $title")
             putExtra("TASK_NOTES", notes.ifEmpty { "Time to accomplish your Calming task!" })
+            putExtra("SHOULD_SPEAK", isTtsEnabled.value)
+            putExtra("CUSTOM_SOUND_URI", customNotificationSoundUri.value)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -426,6 +440,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             putExtra("TASK_ID", (Math.random() * 5000 + 1000).toInt())
             putExtra("TASK_TITLE", title)
             putExtra("TASK_NOTES", notes)
+            putExtra("SHOULD_SPEAK", isTtsEnabled.value)
+            putExtra("CUSTOM_SOUND_URI", customNotificationSoundUri.value)
         }
         context.sendBroadcast(triggerIntent)
     }

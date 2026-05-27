@@ -47,8 +47,21 @@ class MainActivity : ComponentActivity() {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        val mainViewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
+
+        // Custom Sound Picker result receiver
+        val ringtoneLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == android.app.Activity.RESULT_OK) {
+                val ringtoneUri = result.data?.getParcelableExtra<android.net.Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                if (ringtoneUri != null) {
+                    val ringtoneName = android.media.RingtoneManager.getRingtone(this, ringtoneUri)?.getTitle(this) ?: "Custom Accent Sound"
+                    mainViewModel.customNotificationSoundUri.value = ringtoneUri.toString()
+                    mainViewModel.customNotificationSoundName.value = ringtoneName
+                }
+            }
+        }
+
         setContent {
-            val mainViewModel: MainViewModel = viewModel()
             val currentTheme by mainViewModel.currentTheme.collectAsState()
             val isDarkTheme by mainViewModel.isDarkMode.collectAsState()
 
@@ -103,6 +116,17 @@ class MainActivity : ComponentActivity() {
                         )
                         2 -> SettingsScreen(
                             viewModel = mainViewModel,
+                            onPickCustomSound = {
+                                val intent = android.content.Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_NOTIFICATION)
+                                    putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Select Push Notification Sound")
+                                    val currentUri = mainViewModel.customNotificationSoundUri.value
+                                    if (currentUri.isNotEmpty()) {
+                                        putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, android.net.Uri.parse(currentUri))
+                                    }
+                                }
+                                ringtoneLauncher.launch(intent)
+                            },
                             modifier = Modifier.padding(innerPadding)
                         )
                     }

@@ -55,6 +55,27 @@ fun PlannerScreen(
     val activeTimeFilter by viewModel.selectedTimeFilter.collectAsState()
     val streakState by viewModel.todayStreak.collectAsState()
 
+    // Customizable Home Wave States
+    val waveAmplitude by viewModel.waveAmplitude.collectAsState()
+    val waveFrequency by viewModel.waveFrequency.collectAsState()
+    val waveSpeed by viewModel.waveSpeed.collectAsState()
+    val waveStyle by viewModel.waveStyle.collectAsState()
+
+    // High fidelity real-time waving phase
+    val infiniteTransition = rememberInfiniteTransition(label = "home_wave_phase")
+    val wavePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 2f * Math.PI.toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = (2000 / (waveSpeed / 0.06f)).toInt().coerceIn(400, 10000), 
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "phase_anim"
+    )
+
     var showAddTaskDialog by remember { mutableStateOf(false) }
 
     // Motivating Relaxing Quotes
@@ -84,7 +105,11 @@ fun PlannerScreen(
                     quote = chosenQuote,
                     tasksCompleted = streakState.tasksCompleted,
                     focusMinutes = streakState.focusMinutes,
-                    streakCount = streakState.streakCount
+                    streakCount = streakState.streakCount,
+                    waveAmplitude = waveAmplitude,
+                    waveFrequency = waveFrequency,
+                    wavePhase = wavePhase,
+                    waveStyle = waveStyle
                 )
             }
 
@@ -371,8 +396,13 @@ fun CalmingHeaderCard(
     quote: String,
     tasksCompleted: Int,
     focusMinutes: Int,
-    streakCount: Int
+    streakCount: Int,
+    waveAmplitude: Float,
+    waveFrequency: Float,
+    wavePhase: Float,
+    waveStyle: String
 ) {
+    val context = LocalContext.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -392,7 +422,7 @@ fun CalmingHeaderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "Your Calm Center",
                         style = MaterialTheme.typography.titleLarge,
@@ -405,57 +435,160 @@ fun CalmingHeaderCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                
-                // Streak indicator
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    // Share options button
+                    IconButton(
+                        onClick = {
+                            val shareMessage = "🧘 Velora Mindful Center Accomplishments:\n" +
+                                    "🔥 Streak: $streakCount Days\n" +
+                                    "✅ Completed: $tasksCompleted tasks\n" +
+                                    "⏳ Focus Work: $focusMinutes minutes\n" +
+                                    "\"$quote\"\n\nFeel the pastel calm with Velora! 🌸"
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "My Velora Calm Stats")
+                                putExtra(android.content.Intent.EXTRA_TEXT, shareMessage)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "Share Stats"))
+                        },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), CircleShape)
+                            .clip(CircleShape)
                     ) {
-                        Text("🔥", fontSize = 14.sp)
-                        Text(
-                            "$streakCount Day Streak",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Share calm stats",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
                         )
+                    }
+
+                    // Streak indicator
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("🔥", fontSize = 14.sp)
+                            Text(
+                                "$streakCount Day",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
 
-            // Wave Canvas layout representation
+            // Customizable, interactive waving progress indicators
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(30.dp)
-                    .drawBehind {
-                        val path = Path().apply {
-                            val waveHeight = 10f
-                            val waveLength = size.width / 4
-                            moveTo(0f, size.height / 2)
-                            for (i in 0..4) {
-                                relativeQuadraticTo(
-                                    waveLength / 4, waveHeight,
-                                    waveLength / 2, 0f
-                                )
-                                relativeQuadraticTo(
-                                    waveLength / 4, -waveHeight,
-                                    waveLength / 2, 0f
+                    .height(40.dp)
+            ) {
+                val animatedColor = MaterialTheme.colorScheme.primary
+                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                    val width = size.width
+                    val height = size.height
+                    val points = 50
+                    val step = width / points
+
+                    when (waveStyle) {
+                        "Dual Sine" -> {
+                            val path1 = Path().apply {
+                                moveTo(0f, height / 2)
+                                for (i in 0..points) {
+                                    val x = i * step
+                                    val y = (height / 2) + kotlin.math.sin(i * waveFrequency + wavePhase) * waveAmplitude
+                                    lineTo(x, y)
+                                }
+                            }
+                            val path2 = Path().apply {
+                                moveTo(0f, height / 2)
+                                for (i in 0..points) {
+                                    val x = i * step
+                                    val y = (height / 2) + kotlin.math.cos(i * waveFrequency - wavePhase) * (waveAmplitude * 0.7f)
+                                    lineTo(x, y)
+                                }
+                            }
+                            drawPath(
+                                path = path1,
+                                color = animatedColor.copy(alpha = 0.4f),
+                                style = Stroke(width = 4f)
+                            )
+                            drawPath(
+                                path = path2,
+                                color = animatedColor.copy(alpha = 0.18f),
+                                style = Stroke(width = 2.5f)
+                            )
+                        }
+                        "Triple Sine" -> {
+                            for (w in 0..2) {
+                                val offsetMultiplier = if (w == 0) 1.0f else if (w == 1) -0.6f else 0.4f
+                                val freqMultiplier = if (w == 0) 1.0f else if (w == 1) 1.4f else 0.8f
+                                val phaseOffset = if (w == 0) 0f else if (w == 1) 2.2f else -1.8f
+                                val path = Path().apply {
+                                    moveTo(0f, height / 2)
+                                    for (i in 0..points) {
+                                        val x = i * step
+                                        val y = (height / 2) + kotlin.math.sin(i * waveFrequency * freqMultiplier + wavePhase + phaseOffset) * (waveAmplitude * offsetMultiplier)
+                                        lineTo(x, y)
+                                    }
+                                }
+                                drawPath(
+                                    path = path,
+                                    color = animatedColor.copy(alpha = if (w == 0) 0.4f else 0.16f),
+                                    style = Stroke(width = if (w == 0) 4f else 2f)
                                 )
                             }
                         }
-                        drawPath(
-                            path = path,
-                            color = LavenderPrimaryDark.copy(alpha = 0.2f),
-                            style = Stroke(width = 4f)
-                        )
+                        "Pulsing Cosmic" -> {
+                            val path = Path().apply {
+                                moveTo(0f, height / 2)
+                                for (i in 0..points) {
+                                    val x = i * step
+                                    val pulse = (1f + kotlin.math.sin(wavePhase) * 0.35f)
+                                    val y = (height / 2) + kotlin.math.sin(i * waveFrequency + wavePhase) * (waveAmplitude * pulse)
+                                    lineTo(x, y)
+                                }
+                            }
+                            drawPath(
+                                path = path,
+                                color = animatedColor.copy(alpha = 0.5f),
+                                style = Stroke(width = 5.5f)
+                            )
+                        }
+                        else -> { // Elegant Zigzag
+                            val path = Path().apply {
+                                moveTo(0f, height / 2)
+                                for (i in 0..points) {
+                                    val x = i * step
+                                    val factor = if (i % 2 == 0) 1f else -1f
+                                    val shift = kotlin.math.sin(wavePhase + i * waveFrequency) * 3f
+                                    val y = (height / 2) + (factor * waveAmplitude) + shift
+                                    lineTo(x, y)
+                                }
+                            }
+                            drawPath(
+                                path = path,
+                                color = animatedColor.copy(alpha = 0.3f),
+                                style = Stroke(width = 3.5f)
+                            )
+                        }
                     }
-            )
+                }
+            }
 
             // Statistics indicators
             Row(
@@ -611,8 +744,39 @@ fun AestheticTaskItemCard(
                     }
                 }
 
-                // Delete, Pin triggers
+                // Delete, Pin, Share triggers
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val cardContext = LocalContext.current
+                    IconButton(
+                        onClick = {
+                            val subtaskDetails = if (subtasks.isNotEmpty()) {
+                                "\nSubtasks:\n" + subtasks.joinToString("\n") { s -> 
+                                    (if (s.isCompleted) "✓ " else "☐ ") + s.title 
+                                }
+                            } else ""
+                            val shareMessage = "🎯 Velora Task: ${task.title}\n" +
+                                    (if (task.notes.isNotEmpty()) "Notes: ${task.notes}\n" else "") +
+                                    "Priority: ${task.priority}\n" +
+                                    subtaskDetails + 
+                                    "\nTracked with beautiful Velora Tasks! 🌸"
+                            
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Velora Task: ${task.title}")
+                                putExtra(android.content.Intent.EXTRA_TEXT, shareMessage)
+                            }
+                            cardContext.startActivity(android.content.Intent.createChooser(intent, "Share Task"))
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Share task details",
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
                     IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {
                         Icon(
                             imageVector = if (task.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,

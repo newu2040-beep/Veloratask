@@ -42,7 +42,24 @@ fun FocusScreen(
 
     // Sound Selector state
     var selectedSound by remember { mutableStateOf("AMOLED Silence") }
-    val sounds = listOf("AMOLED Silence", "Rain on Leaves", "Zen Forest River", "Deep Alpha Focus")
+    val sounds = listOf("AMOLED Silence", "Rain on Leaves", "Zen Forest River", "Deep Alpha Focus", "Ocean Dream", "Camp Fire")
+    val focusSoundVolume by viewModel.focusSoundVolume.collectAsState()
+
+    // Control background procedural synthesis
+    LaunchedEffect(isRunning, selectedSound, focusSoundVolume) {
+        if (isRunning) {
+            com.example.ui.util.VeloraAudioEngine.startGenerating(selectedSound, focusSoundVolume)
+        } else {
+            com.example.ui.util.VeloraAudioEngine.stop()
+        }
+    }
+
+    // Safely stop playback when navigating away
+    DisposableEffect(Unit) {
+        onDispose {
+            com.example.ui.util.VeloraAudioEngine.stop()
+        }
+    }
 
     // Breathing pulse scale animation
     val infiniteTransition = rememberInfiniteTransition(label = "pulse_呼吸")
@@ -281,6 +298,8 @@ fun FocusScreen(
                                         "Rain on Leaves" -> "🍂"
                                         "Zen Forest River" -> "🏞️"
                                         "Deep Alpha Focus" -> "🧠"
+                                        "Ocean Dream" -> "🌊"
+                                        "Camp Fire" -> "🔥"
                                         else -> "🔇"
                                     },
                                     fontSize = 14.sp
