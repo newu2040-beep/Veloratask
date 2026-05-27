@@ -1,0 +1,6 @@
+{
+  "name": "Velora Tasks",
+  "description": "An elegantly designed, calming, modern task and reminder assistant with themes, focus, and notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
